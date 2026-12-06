@@ -1,0 +1,6 @@
+.venv/
+.ipynb_checkpoints/
+__pycache__/
+/bundesliga_merged_.csv
+/bundesliga_ready_for_features_.csv
+/bundesliga_with_features_.csv

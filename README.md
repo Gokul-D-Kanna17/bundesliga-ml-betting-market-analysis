@@ -1,259 +1,59 @@
-# Bundesliga Betting Market Efficiency Analysis
+# Bundesliga match forecasts vs bookmaker odds
 
-A machine learning project investigating whether historical Bundesliga match statistics can produce probability forecasts comparable to bookmaker predictions.
+Can a model that only sees past team results estimate home-win, draw and away-win probabilities as well as a bookmaker? In the saved holdout evaluation, **both bookmaker references had lower log loss and Brier scores than all six models**. Logistic regression was the strongest model on those two measures.
 
-## Overview
+[Read the original analysis notebook](ML%20Bundesliga%20Analysis.ipynb) · Gokul Kanna Durairaj
 
-This project evaluates the ability of machine learning models to predict Bundesliga match outcomes and estimate the probabilities of **home wins, draws, and away wins**.
+## Study design
 
-Rather than focusing only on classification accuracy, the analysis emphasizes **probability forecasting** and compares machine learning predictions with bookmaker-derived probabilities.
+| Item | Implementation |
+| --- | --- |
+| Data | [Football-Data.co.uk, Germany](https://www.football-data.co.uk/germanym.php): match results and odds. The retained sample has 1,985 Bundesliga matches, from 16 August 2019 to 14 January 2026. |
+| Model inputs | Lagged points per game and goal difference over 5 and 10 matches, expanding team averages and venue-specific match gaps. No odds are passed to the models. |
+| Holdout | 1,588 earlier rows for training and 397 later rows for testing, after sorting by date. This is a fixed split, not rolling-origin validation. |
+| References | Pinnacle **closing** odds and Football-Data market-average odds in the `AvgH/AvgD/AvgA` fields. The two references use different source fields; only Pinnacle is identified here as closing. |
+| Models | Logistic regression as an interpretable baseline; random forest, Extra Trees, gradient boosting, XGBoost and SVM as nonlinear comparisons. |
 
-The project evaluates whether models trained on historical team performance can approximate the information already incorporated into betting markets.
+For each set of odds, inverse odds are divided by their sum to get three probabilities that add to one. Each model and reference is scored on the same holdout rows. Log loss penalises confident misses; the multiclass Brier score here is the mean of the **sum** of squared probability errors across the three outcomes. Both are lower-is-better. One-vs-rest reliability plots in the notebook illustrate where forecasts track observed frequencies.
 
-## Objectives
+## Results in the saved notebook
 
-* Predict Bundesliga match outcomes using machine learning.
-* Engineer features representing team strength and recent form.
-* Generate probability forecasts for home win, draw, and away win.
-* Compare machine learning probability estimates with bookmaker probabilities.
-* Evaluate models using classification and probability-based metrics.
-* Analyse probability calibration.
-* Investigate potential favourite-longshot bias in Bundesliga betting markets.
+| Forecast | Log loss | Multiclass Brier |
+| --- | ---: | ---: |
+| Pinnacle closing | 0.9700 | 0.5767 |
+| Market average | 0.9727 | 0.5786 |
+| Logistic regression | 1.0106 | 0.6036 |
+| Random forest | 1.0329 | 0.6166 |
+| SVM | 1.0382 | 0.6234 |
+| Extra Trees | 1.0462 | 0.6226 |
+| Gradient boosting | 1.0560 | 0.6277 |
+| XGBoost | 1.1342 | 0.6621 |
 
-## Dataset
+These are the figures stored in the notebook, not a result for a different model or a claim that the market is efficient. In particular, a comparison with closing prices asks whether this limited feature set can match a reference that may incorporate more recent information.
 
-The analysis uses historical Bundesliga match results and bookmaker betting odds from publicly available football statistics data.
+## What to keep in mind
 
-The final dataset contains **1,985 Bundesliga matches** covering multiple seasons from **2019 to 2026**.
+- The columns named `*_season` are expanding team averages in the retained dataset; the code does not reset them each season. The “rest” features are time since that team last appeared in the same home/away role, not time since its last competitive match. Early missing feature values are filled with zero.
+- The row split falls within 19 October 2024. The lagged form features exclude each current result, but the holdout does not enforce a strictly earlier **calendar date** for every training row. A stronger follow-up would put the entire boundary date on one side and evaluate several forward windows at a clearly specified forecast time.
+- The sample excludes matches missing the required odds. Reliability plots use descriptive bins; they do not establish favourite–longshot bias, profitability or statistical significance.
 
-The dataset includes:
+## Re-run from a fresh checkout
 
-* Match date
-* Home team
-* Away team
-* Full-time home goals
-* Full-time away goals
-* Match result
-* Betting odds from multiple bookmakers
+Use Python 3.12. From the repository root, create and activate a virtual environment, then run:
 
-### Engineered Features
-
-Team-performance features were calculated using information available **before each match**, including:
-
-* Points per game over the previous 5 matches
-* Points per game over the previous 10 matches
-* Season-to-date points per game
-* Recent goal difference
-* Rest days between matches
-
-Bookmaker odds were converted into implied probabilities and normalized so that the probabilities for home win, draw, and away win sum to one.
-
-## Machine Learning Models
-
-The following models were evaluated:
-
-* Logistic Regression
-* Random Forest
-* Extra Trees
-* Gradient Boosting
-* XGBoost
-* Support Vector Machine (SVM)
-
-Logistic Regression was used as a baseline because of its relatively simple structure and probabilistic interpretation, while tree-based ensemble models and SVM were evaluated to capture potentially nonlinear relationships.
-
-## Methodology
-
-### Feature Engineering
-
-Rolling statistics were calculated from previous matches to represent recent team performance.
-
-Importantly, the feature engineering process uses only information that would have been available **before the corresponding match**, reducing the risk of information leakage.
-
-### Train-Test Strategy
-
-The data was split chronologically rather than randomly.
-
-* **80%** of the earliest matches → training
-* **20%** of the most recent matches → testing
-
-This time-based approach better represents a real forecasting scenario, where models are trained on historical matches and evaluated on future matches.
-
-## Evaluation
-
-Two groups of metrics were used.
-
-### Classification Metrics
-
-* Accuracy
-* Precision
-* Recall
-* F1 Score
-
-### Probability Forecasting Metrics
-
-* Log Loss
-* Brier Score
-
-Because the primary objective is probability forecasting, **Log Loss and Brier Score** are particularly important in evaluating the quality of the predicted probabilities.
-
-## Results
-
-### Classification Performance
-
-Logistic Regression achieved the highest classification accuracy among the evaluated machine learning models, with an accuracy of approximately **51.6%**.
-
-Gradient Boosting and Support Vector Machine followed, while Random Forest, Extra Trees, and XGBoost produced slightly lower performance.
-
-The results indicate that a relatively simple model such as Logistic Regression can perform competitively against more complex machine learning approaches for this dataset.
-
-### Probability Forecasting
-
-Bookmaker probabilities produced the strongest probability forecasts.
-
-| Forecast            |  Log Loss |
-| ------------------- | --------: |
-| Pinnacle            | **0.970** |
-| Market Average      | **0.973** |
-| Logistic Regression | **~1.01** |
-
-Logistic Regression produced the best probability forecasts among the machine learning models, with a Brier Score of approximately **0.604**.
-
-The results suggest that machine learning models can capture meaningful information from historical team performance, but bookmaker probabilities remain more accurate overall.
-
-## Calibration Analysis
-
-Calibration analysis was performed for:
-
-* Home win probabilities
-* Draw probabilities
-* Away win probabilities
-
-Bookmaker probabilities remained close to the ideal calibration line across most probability ranges.
-
-Logistic Regression produced probability estimates that followed bookmaker probabilities relatively closely for home and away outcomes, while draw probabilities showed greater deviations.
-
-This reflects the greater difficulty and uncertainty associated with predicting draws.
-
-## Favourite-Longshot Bias
-
-The project also examines **favourite-longshot bias** by grouping predicted probabilities into probability bins and comparing predicted probabilities with observed outcome frequencies.
-
-The results indicate that the Bundesliga betting market is generally well calibrated.
-
-Some small deviations were observed:
-
-* Low-probability outcomes were slightly overestimated in some probability ranges.
-* Strong favourites occasionally occurred slightly more frequently than predicted.
-
-However, the deviations were relatively small, suggesting that the market is broadly efficient.
-
-## Key Findings
-
-1. **Bookmaker probabilities outperformed all tested machine learning models** in probability forecasting.
-2. **Logistic Regression was the strongest machine learning model** in the analysis.
-3. Historical team-performance statistics contain meaningful predictive information.
-4. More complex ensemble models did not provide a substantial improvement over Logistic Regression.
-5. Draw probabilities were more difficult to calibrate than home and away probabilities.
-6. Bookmaker probabilities were generally well calibrated.
-7. The analysis found only relatively small deviations consistent with favourite-longshot bias.
-8. The results support the view that Bundesliga betting markets efficiently aggregate information relevant to match outcomes.
-
-## Project Structure
-
-```text
-bundesliga-ml-betting-market-analysis/
-│
-├── README.md
-│
-├── ML_Bundesliga_Analysis.ipynb
-│
-├── Project_Report.pdf
-│
-└── Data/
-    └── Bundesliga datasets
+```bash
+python -m pip install -r requirements.txt
+jupyter lab
 ```
 
-## Technologies
+Open `ML Bundesliga Analysis.ipynb` and run the cells in order. The notebook reads the supplied `Data/*.csv` files and writes three intermediate CSVs at the repository root. Start a fresh kernel to avoid using stale variables. The original cell outputs are preserved for comparison; fitted models can differ by package version and the unseeded SVM calibration.
 
-The analysis was implemented in Python using:
+The notebook keeps the original modeling and split choices. The execution fixes handle mixed date formats, read the feature filename the earlier cell actually writes, and move dependency installation out of the notebook.
 
-* **Python**
-* **pandas** – data manipulation and preprocessing
-* **NumPy** – numerical computing
-* **scikit-learn** – machine learning and evaluation
-* **XGBoost** – gradient boosting
-* **Matplotlib** – visualization
-* **Jupyter Notebook** – analysis and experimentation
+### Verification of this update
 
-## Analysis Workflow
+On a fresh run with the pinned analysis dependencies under Python 3.12 on Linux, all code cells completed, and the 1,588/397 split and the three leading forecasts were unchanged. The regenerated log losses were **0.9698** (Pinnacle), **0.9725** (market average) and **1.0107** (logistic regression). These do not exactly match the saved outputs above. The original run environment and the ordering at its same-date boundary were not recovered.
 
-```text
-Historical Bundesliga Data
-          │
-          ▼
-Data Cleaning & Preprocessing
-          │
-          ▼
-Feature Engineering
-          │
-          ▼
-Chronological Train/Test Split
-          │
-          ▼
-Machine Learning Models
-          │
-          ├── Logistic Regression
-          ├── Random Forest
-          ├── Extra Trees
-          ├── Gradient Boosting
-          ├── XGBoost
-          └── SVM
-          │
-          ▼
-Probability Forecasting
-          │
-          ├── Log Loss
-          └── Brier Score
-          │
-          ▼
-Calibration Analysis
-          │
-          ▼
-Favourite-Longshot Bias Analysis
-          │
-          ▼
-Comparison with Bookmaker Probabilities
-```
+## License and data
 
-## Future Improvements
-
-Potential extensions of the analysis include incorporating additional information such as:
-
-* Player availability
-* Injuries
-* Advanced team performance metrics
-* Additional match-level statistics
-* More seasons and competitions
-* More sophisticated probability calibration methods
-* Additional market information
-
-These extensions could help investigate whether richer feature sets can further improve machine learning forecasts relative to bookmaker probabilities.
-
-## Report
-
-A detailed report describing the methodology, results, calibration analysis, and conclusions is included in the repository.
-
-## Data Source
-
-Historical football results and betting odds were obtained from publicly available football statistics data provided by **Football-Data.co.uk**.
-
-## Author
-
-**Gokul Kanna Durairaj**
-
-## License
-
-The source code in this repository is available under the **MIT License**.
-
-The project report and other original written materials are provided for viewing and reference and are not intended to be separately licensed under the MIT License.
-
+The original repository states that its source code is available under the MIT License and excludes the original report and written materials from that grant. See [Football-Data.co.uk](https://www.football-data.co.uk/) for the source data.
